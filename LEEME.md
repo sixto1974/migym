@@ -22,7 +22,18 @@ App web instalable (PWA): funciona en Android y iPhone, sin tiendas de aplicacio
 En **Más → Guardar copia de seguridad** descargas un archivo con todos tus datos. Con
 **Más → Recuperar copia de seguridad** los importas en otro móvil o en el ordenador.
 
-## Actualizar la app
+## Novedades de la versión 2
 
-Si cambias algún archivo, sube también un `sw.js` con otro número en `VERSION` (por ejemplo `migym-v2`)
-para que los móviles descarguen la versión nueva.
+- **Temporizador de descanso**: botón ⏱ en «Mi rutina» o «Empezar descanso» dentro de cada ejercicio.
+  Suena y vibra al terminar (se puede desactivar en «Más»).
+- **Crea tu propio plan desde cero** (en «Planes»): eliges los días, les pones nombre y añades tus ejercicios,
+  incluso ejercicios que escribas tú. Puedes reordenarlos, moverlos de día, renombrar y quitar días.
+
+## Actualizar la app (cuando recibas archivos nuevos)
+
+1. Entra en tu repositorio de GitHub.
+2. Pulsa **Add file → Upload files** y arrastra los archivos nuevos (todos, incluida la carpeta `icons`).
+   Si ya existen, se sustituyen.
+3. Pulsa **Commit changes** y espera 1-2 minutos.
+4. En el móvil, abre Mi Gym una vez con internet, ciérrala del todo y vuelve a abrirla.
+   Aparecerá el aviso «Nueva versión instalada». Tus datos no se borran.

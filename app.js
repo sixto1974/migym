@@ -42,7 +42,7 @@ function aviso(msg) {
 }
 
 /* ---------------------------------------------------------------- estado */
-const porDefecto = () => ({ rutina: [], lugar: "Gimnasio", pref: { modo: "Gimnasio", material: "Sin material", dias: 3 },
+const porDefecto = () => ({ rutina: [], lugar: "Gimnasio", pref: { modo: "Gimnasio", material: "Sin material", dias: 3, sonido: true },
   progreso: {}, peso: { registros: [], objetivo: null }, dieta: { sexo: "Hombre", edad: "", altura: "", peso: "" }, videos: {} });
 function cargar() {
   try { const t = localStorage.getItem(CLAVE); if (t) { const o = JSON.parse(t); return Object.assign(porDefecto(), o, { pref: Object.assign(porDefecto().pref, o.pref || {}) }); } } catch (e) { /* vacío */ }
@@ -50,7 +50,7 @@ function cargar() {
 }
 let S = cargar();
 function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { aviso("No se pudo guardar en este navegador."); } }
-const U = { tab: "planes", dia: 0, area: "Pecho", busca: "", completo: false, zona: ZONAS[0], sheet: null, items: [], dietaRes: "", instalar: null };
+const U = { tab: "planes", dia: 0, area: "Pecho", busca: "", completo: false, zona: ZONAS[0], sheet: null, items: [], dietaRes: "", instalar: null, temp: null, audio: null };
 
 /* ---------------------------------------------------------------- ejercicios y rutinas */
 function nuevo(nombre, grupo, minutos, imgId) {
@@ -91,9 +91,14 @@ function generar(dias, nv) {
   }
   return rut;
 }
+function conservarPropios() {
+  const p = S.rutina.filter((d) => d.propio);
+  if (!p.length) return true;
+  return confirm("Tienes días propios (" + p.map((d) => d.dia).join(", ") + "). ¿Quieres mantenerlos junto al plan nuevo?\n\nAceptar = mantenerlos\nCancelar = borrarlos");
+}
 const lugarElegido = () => (S.pref.modo === "Gimnasio" ? "Gimnasio" : MATERIALES[S.pref.material]);
-function nuevaRutina() {
-  const extras = S.rutina.filter((d) => d.dia.startsWith("Rehab"));
+function nuevaRutina(conservarPropios) {
+  const extras = S.rutina.filter((d) => d.dia.startsWith("Rehab") || (conservarPropios !== false && d.propio));
   S.lugar = lugarElegido();
   S.rutina = generar(S.pref.dias, LUGARES[S.lugar]).concat(extras);
   U.dia = 0; guardar();
@@ -218,23 +223,28 @@ function vistaPlanes() {
     '<p class="lbl">Días de entrenamiento por semana</p>' + seg("dias", [2, 3, 4, 5], p.dias) +
     (p.modo === "Hogar" ? '<p class="lbl">Material que tienes en casa</p>' + seg("material", Object.keys(MATERIALES), p.material, "peq") : "") +
     '<button class="btn blanco enorme" data-a="vamos">Vamos</button><button class="enlace" data-a="ir" data-v="rutina">Ver mi plan actual →</button></section>' +
+    '<section class="tarjeta"><h3>✏️ Crea tu propio plan</h3><p class="nota" style="margin:0 0 12px">Empieza en blanco: tú eliges cuántos días, cómo se llaman y qué ejercicios hace cada uno.</p><button class="btn ancho" data-a="hoja" data-v="plan">Crear mi plan desde cero</button></section>' +
     '<section class="coral"><h2 class="grande">Gimnasio<br>o Hogar</h2>' +
     tarjetaPlan("GIMNASIO", "Plan para<br>Gimnasio", "Mejores ejercicios", "Dumbbell_Bench_Press", "Gimnasio") +
     tarjetaPlan("HOGAR", "Plan para<br>el hogar", "Sin equipo", "Pushups", "Hogar") + "</section>" +
     '<section class="coral"><h2 class="grande">Área de enfoque</h2><div class="areas">' +
     AREAS_INICIO.map(([t, b, id]) => '<button class="area" data-a="area" data-v="' + b + '">' + img(id, 0) + "<span>" + t + "</span></button>").join("") + "</div></section>";
 }
-function textoDia(d) { return d.dia.startsWith("Rehab") ? d.dia : d.dia.split("·")[0].trim(); }
+function textoDia(d) { return d.propio || d.dia.startsWith("Rehab") ? d.dia : d.dia.split("·")[0].trim(); }
 function vistaRutina() {
-  if (!S.rutina.length) return '<h1 class="tit">Mi plan</h1><div class="vacio">Todavía no tienes ningún plan.<br>Ve a «Planes» y pulsa «Vamos».<br><button class="btn" data-a="ir" data-v="planes">Ir a Planes</button></div>';
+  if (!S.rutina.length) return '<h1 class="tit">Mi plan</h1><div class="vacio">Todavía no tienes ningún plan.<br>Ve a «Planes» y pulsa «Vamos», o crea el tuyo desde cero.<br><button class="btn" data-a="ir" data-v="planes">Ir a Planes</button><br><button class="btn suave" data-a="hoja" data-v="plan" style="margin-top:10px">✏️ Crear mi plan desde cero</button></div>';
   if (U.dia >= S.rutina.length) U.dia = 0;
-  const dia = S.rutina[U.dia], n = S.rutina.filter((d) => !d.dia.startsWith("Rehab")).length, rehab = dia.dia.startsWith("Rehab");
-  return '<h1 class="tit">Mi plan<small>' + esc(S.lugar) + " · " + n + " días por semana</small></h1>" +
-    '<div class="fila" style="margin-bottom:12px"><button class="btn peq" data-a="regenerar">↻ Generar de nuevo</button><button class="btn peq osc" data-a="compartir">Compartir</button>' + (rehab ? '<button class="btn peq peligro" data-a="quitar-dia">🗑 Quitar este día</button>' : "") + "</div>" +
+  const dia = S.rutina[U.dia], rehab = dia.dia.startsWith("Rehab");
+  const auto = S.rutina.filter((d) => !d.propio && !d.dia.startsWith("Rehab")).length, entreno = S.rutina.filter((d) => !d.dia.startsWith("Rehab")).length;
+  return '<h1 class="tit">Mi plan<small>' + esc(auto ? S.lugar : "Plan propio") + " · " + entreno + " días por semana</small></h1>" +
+    '<div class="fila" style="margin-bottom:12px">' + (auto ? '<button class="btn peq" data-a="regenerar">↻ Regenerar</button>' : "") + '<button class="btn peq suave" data-a="nuevo-dia">＋ Nuevo día</button><button class="btn peq osc" data-a="compartir">Compartir</button></div>' +
     chips("dia", S.rutina.map((d, i) => [textoDia(d), String(i)]), String(U.dia)) +
-    '<h3 style="margin:0 0 10px">' + esc(dia.dia) + "</h3>" + (rehab ? '<p class="aviso-rehab">' + esc(D.AVISO_REHAB) + "</p>" : "") +
-    dia.ejercicios.map((e, i) => '<button class="ej" data-a="ejercicio" data-v="' + i + '">' + img(e.img, 0) + '<div class="t"><b>' + esc(e.nombre) + "</b><span>" + esc(e.series) + " × " + esc(e.reps) + " · descanso " + esc(e.descanso) + "</span><small>" + esc(e.grupo) + " · Último: " + esc(ultimoTexto(e.nombre)) + '</small></div><span class="fl">›</span></button>').join("") +
-    '<button class="btn ancho" data-a="picker-anadir" style="margin-top:6px">＋ Añadir ejercicio</button>';
+    '<div class="fila entre" style="margin-bottom:10px"><h3 style="margin:0">' + esc(dia.dia) + '</h3><span class="fila" style="gap:6px"><button class="btn peq suave" data-a="renombrar-dia">✎ Renombrar</button><button class="btn peq peligro" data-a="quitar-dia">🗑 Quitar día</button></span></div>' +
+    (rehab ? '<p class="aviso-rehab">' + esc(D.AVISO_REHAB) + "</p>" : "") +
+    (dia.ejercicios.length ? "" : '<div class="vacio" style="padding:22px 10px">Este día está vacío.<br>Pulsa «＋ Añadir ejercicio» para empezar.</div>') +
+    dia.ejercicios.map((e, i) => '<button class="ej" data-a="ejercicio" data-v="' + i + '">' + (e.img ? img(e.img, 0) : '<div class="ph">💪</div>') + '<div class="t"><b>' + esc(e.nombre) + "</b><span>" + esc(e.series) + " × " + esc(e.reps) + " · descanso " + esc(e.descanso) + "</span><small>" + esc(e.grupo) + " · Último: " + esc(ultimoTexto(e.nombre)) + '</small></div><span class="fl">›</span></button>').join("") +
+    '<button class="btn ancho" data-a="picker-anadir" style="margin-top:6px">＋ Añadir ejercicio</button>' +
+    '<button class="fab" data-a="temp-abrir" aria-label="Temporizador de descanso">⏱</button>';
 }
 function listaHTML(accion) {
   const r = itemsArea(); U.items = r.items; U.clave = r.clave;
@@ -277,6 +287,7 @@ function vistaMas() {
     '<button class="opcion" data-a="exportar"><span class="ic">💾</span><span>Guardar copia de seguridad<small>Descarga un archivo con todos tus datos</small></span></button>' +
     '<button class="opcion" data-a="importar"><span class="ic">📂</span><span>Recuperar copia de seguridad<small>Importa los datos de otro móvil u ordenador</small></span></button>' +
     '<button class="opcion" data-a="hoja" data-v="instalar"><span class="ic">📲</span><span>' + (instalada ? "App instalada ✓" : "Instalar en este móvil") + "<small>" + (instalada ? "Ya la estás usando como app" : "Añádela a tu pantalla de inicio") + "</small></span></button>" +
+    '<button class="opcion" data-a="sonido"><span class="ic">🔔</span><span>Sonido y vibración del temporizador<small>' + (S.pref.sonido === false ? "Desactivado" : "Activado") + " · toca para cambiar</small></span></button>" +
     '<button class="opcion" data-a="borrar-todo"><span class="ic">🗑</span><span>Borrar todos mis datos<small>Elimina rutinas, pesos y registros de este móvil</small></span></button>' +
     '<p class="pie">Tus datos se guardan solo en este dispositivo. Las fotos de los ejercicios proceden de Free Exercise DB y se descargan a tu móvil para tu uso personal. La dieta y la rehabilitación son orientativas: consulta con tu médico, dietista o fisioterapeuta.</p>';
 }
@@ -285,14 +296,23 @@ function vistaMas() {
 const cab = (titulo, volver) => '<div class="hoja-cab">' + (volver ? '<button class="volver" data-a="volver">‹ Volver</button>' : "") + "<h2>" + esc(titulo) + '</h2><button class="cerrar" data-a="cerrar" aria-label="Cerrar">✕</button></div>';
 const fotos2 = (id) => id ? '<div class="fotos">' + img(id, 0) + img(id, 1) + '</div><p class="fotos-pie">Izquierda: posición inicial · Derecha: posición final</p>' : "";
 function ejActual() { const s = U.sheet; return S.rutina[s.d] && S.rutina[s.d].ejercicios[s.i]; }
+function segDescanso(txt) {
+  const m = String(txt).match(/(\d+)\s*(min|m\b|s)?/i);
+  if (!m) return 60;
+  let v = +m[1]; if (m[2] && /^m/i.test(m[2])) v *= 60;
+  return v > 0 ? Math.min(v, 900) : 60;
+}
 function hojaEjercicio() {
   const e = ejActual(); if (!e) return "";
+  const s = U.sheet, otros = S.rutina.map((d, i) => [d, i]).filter(([, i]) => i !== s.d);
   return cab(e.nombre) + fotos2(e.img) +
     '<div class="campos"><div><label class="c">Series</label><input type="text" data-i="campo" data-c="series" value="' + esc(e.series) + '"></div><div><label class="c">Repeticiones</label><input type="text" data-i="campo" data-c="reps" value="' + esc(e.reps) + '"></div><div><label class="c">Descanso</label><input type="text" data-i="campo" data-c="descanso" value="' + esc(e.descanso) + '"></div></div>' +
     '<p class="nota" style="margin:0 0 12px">Último peso: <b>' + esc(ultimoTexto(e.nombre)) + "</b></p>" +
+    '<button class="btn osc ancho" data-a="temp-ej" style="margin-bottom:8px">⏱ Empezar descanso (' + segDescanso(e.descanso) + ' s)</button>' +
     '<button class="btn ancho" data-a="registro-sheet" style="margin-bottom:8px">📝 Registrar peso levantado</button>' +
-    '<div class="rejilla2"><button class="btn osc" data-a="video">▶ Ver vídeo</button><button class="btn suave" data-a="mi-video">Guardar mi vídeo</button><button class="btn suave" data-a="azar">🎲 Cambiar al azar</button><button class="btn suave" data-a="picker-sustituir">⇄ Sustituir</button></div>' +
-    '<button class="btn peligro ancho" data-a="quitar" style="margin-top:8px">✖ Quitar del día</button>';
+    '<div class="rejilla2"><button class="btn suave" data-a="video">▶ Ver vídeo</button><button class="btn suave" data-a="mi-video">Guardar mi vídeo</button><button class="btn suave" data-a="azar">🎲 Cambiar al azar</button><button class="btn suave" data-a="picker-sustituir">⇄ Sustituir</button><button class="btn suave" data-a="subir">↑ Subir</button><button class="btn suave" data-a="bajar">↓ Bajar</button></div>' +
+    (otros.length ? '<label class="c" style="margin-top:14px">Mover a otro día</label><div class="fila" style="flex-wrap:nowrap"><select id="mover-dia">' + otros.map(([d, i]) => '<option value="' + i + '">' + esc(d.dia) + "</option>").join("") + '</select><button class="btn suave peq" data-a="mover">Mover</button></div>' : "") +
+    '<button class="btn peligro ancho" data-a="quitar" style="margin-top:12px">✖ Quitar del día</button>';
 }
 function hojaDetalle() {
   const s = U.sheet;
@@ -301,7 +321,21 @@ function hojaDetalle() {
 }
 function hojaPicker() {
   const s = U.sheet;
-  return cab(s.modo === "sustituir" ? "Sustituir por otro" : "Añadir ejercicio") + filtrosArea("modo") + '<div id="lista" data-acc="pick">' + listaHTML("pick") + "</div>";
+  return cab(s.modo === "sustituir" ? "Sustituir por otro" : "Añadir ejercicio") +
+    '<div class="tarjeta" style="padding:12px"><label class="c">¿No está tu ejercicio? Escríbelo tú</label><div class="fila" style="flex-wrap:nowrap"><input type="text" id="propio" maxlength="60" placeholder="Ej.: Press de banca con barra" autocomplete="off"><button class="btn peq" data-a="pick-propio">Añadir</button></div></div>' +
+    filtrosArea("modo") + '<div id="lista" data-acc="pick">' + listaHTML("pick") + "</div>";
+}
+function hojaPlan() {
+  const s = U.sheet, n = s.n || 3, nombres = s.nombres || [];
+  return cab("Crear mi plan desde cero") + '<p class="nota">Empiezas con días vacíos y añades tú los ejercicios que quieras. Puedes ponerle nombre a cada día (por ejemplo «Pecho y tríceps»).</p>' +
+    '<label class="c">¿Cuántos días a la semana?</label>' + seg("plan-n", [1, 2, 3, 4, 5, 6, 7], n, "claro") + '<div style="height:14px"></div>' +
+    Array.from({ length: n }, (_, i) => '<label class="c">Nombre del día ' + (i + 1) + '</label><input type="text" data-i="nombre-dia" maxlength="30" value="' + esc(nombres[i] || "Día " + (i + 1)) + '" style="margin-bottom:8px">').join("") +
+    '<button class="btn ancho" data-a="crear-plan" style="margin-top:8px">Crear plan vacío</button>' + (S.rutina.length ? '<p class="nota" style="margin-top:10px">Esto sustituirá tu plan actual.</p>' : "");
+}
+function hojaTemp() {
+  return cab("Temporizador de descanso") + '<p class="nota">Elige cuánto vas a descansar. Al terminar suena un aviso y vibra el móvil (puedes cambiarlo en «Más»).</p>' +
+    '<div class="fila" style="margin-bottom:14px">' + [[30, "30 s"], [45, "45 s"], [60, "1 min"], [75, "1:15"], [90, "1:30"], [120, "2 min"], [180, "3 min"]].map(([v, t]) => '<button class="chip" data-a="temp-ini" data-v="' + v + '">' + t + "</button>").join("") + "</div>" +
+    '<label class="c">O escribe los segundos</label><div class="fila" style="flex-wrap:nowrap"><input type="number" inputmode="numeric" id="temp-seg" min="5" max="900" placeholder="Ej.: 100"><button class="btn peq" data-a="temp-custom">Iniciar</button></div>';
 }
 function nombreSheet() { const s = U.sheet; return s.tipo === "ejercicio" ? (ejActual() || {}).nombre : s.nombre; }
 function hojaRegistro() {
@@ -345,7 +379,7 @@ function hojaInstalar() {
 function renderSheet() {
   const el = $("#sheet"), s = U.sheet;
   if (!s) { el.hidden = true; el.innerHTML = ""; document.body.style.overflow = ""; return; }
-  const f = { ejercicio: hojaEjercicio, detalle: hojaDetalle, picker: hojaPicker, registro: hojaRegistro, dieta: hojaDieta, rehab: hojaRehab, instalar: hojaInstalar }[s.tipo];
+  const f = { ejercicio: hojaEjercicio, detalle: hojaDetalle, picker: hojaPicker, registro: hojaRegistro, dieta: hojaDieta, rehab: hojaRehab, instalar: hojaInstalar, plan: hojaPlan, temp: hojaTemp }[s.tipo];
   const scroll = el.firstElementChild ? el.firstElementChild.scrollTop : 0;
   el.innerHTML = '<div class="hoja" role="dialog" aria-modal="true">' + f() + "</div>";
   el.hidden = false; document.body.style.overflow = "hidden";
@@ -382,19 +416,98 @@ function descargar(nombre, texto, tipo) {
   const url = URL.createObjectURL(new Blob([texto], { type: tipo })), a = document.createElement("a");
   a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+/* ---------------------------------------------------------------- temporizador de descanso */
+let intervalo = null, wake = null;
+const mmss = (s) => p2(Math.floor(s / 60)) + ":" + p2(s % 60);
+function pitar() {
+  if (S.pref.sonido === false) return;
+  try {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    U.audio = U.audio || new A(); const a = U.audio; if (a.state === "suspended") a.resume();
+    [0, 0.35, 0.7].forEach((t, i) => {
+      const o = a.createOscillator(), gn = a.createGain(), t0 = a.currentTime + t;
+      o.type = "sine"; o.frequency.value = i === 2 ? 1175 : 880; o.connect(gn); gn.connect(a.destination);
+      gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+      o.start(t0); o.stop(t0 + 0.3);
+    });
+  } catch (e) { /* sin audio */ }
+}
+function vibrar() { if (S.pref.sonido !== false && navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 800]); }
+function liberarWake() { try { if (wake) { wake.release(); wake = null; } } catch (e) { /* nada */ } }
+function pintarTemp(resta) {
+  const el = $("#temp"), t = U.temp;
+  if (!t) { el.hidden = true; el.innerHTML = ""; el.dataset.est = ""; el.className = ""; document.body.classList.remove("con-temp"); return; }
+  const est = t.hecho ? "fin" : "run";
+  if (el.dataset.est !== est) {
+    el.dataset.est = est; el.hidden = false; el.className = est; document.body.classList.add("con-temp");
+    el.innerHTML = est === "run"
+      ? '<div class="temp-in"><div class="temp-t"><small>Descanso' + (t.nombre ? " · " + esc(t.nombre) : "") + '</small><b id="temp-n">00:00</b></div><div class="temp-b"><button data-a="temp-menos">−15</button><button data-a="temp-mas">+15</button><button data-a="temp-parar">Saltar</button></div></div><div class="temp-barra"><i id="temp-p"></i></div>'
+      : '<div class="temp-in"><div class="temp-t"><b>¡Descanso terminado!</b><small>A por la siguiente serie 💪</small></div><div class="temp-b"><button data-a="temp-otra">Repetir</button><button data-a="temp-parar">Cerrar</button></div></div>';
+  }
+  if (est === "run") {
+    $("#temp-n").textContent = mmss(resta);
+    $("#temp-p").style.width = Math.max(0, Math.min(100, 100 * (1 - resta / t.total))) + "%";
+  }
+}
+function tick() {
+  const t = U.temp; if (!t) return;
+  const resta = Math.ceil((t.fin - Date.now()) / 1000);
+  if (resta <= 0 && !t.hecho) { t.hecho = true; clearInterval(intervalo); intervalo = null; liberarWake(); pitar(); vibrar(); }
+  pintarTemp(Math.max(0, resta));
+}
+function iniciarTemp(seg, nombre) {
+  clearInterval(intervalo); liberarWake();
+  seg = Math.max(5, Math.min(900, Math.round(seg)));
+  try { const A = window.AudioContext || window.webkitAudioContext; if (A) { U.audio = U.audio || new A(); if (U.audio.state === "suspended") U.audio.resume(); } } catch (e) { /* nada */ }
+  U.temp = { fin: Date.now() + seg * 1000, total: seg, nombre: nombre || "", hecho: false };
+  try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then((w) => { wake = w; }).catch(() => {}); } catch (e) { /* nada */ }
+  document.getElementById("temp").dataset.est = "";
+  intervalo = setInterval(tick, 250); tick();
+}
+function pararTemp() { clearInterval(intervalo); intervalo = null; liberarWake(); U.temp = null; pintarTemp(); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); if (U.temp && !U.temp.hecho && !wake && navigator.wakeLock) navigator.wakeLock.request("screen").then((w) => { wake = w; }).catch(() => {}); } });
+
 const ACC = {
   ir: (v) => ir(v),
   modo: (v) => { S.pref.modo = v; guardar(); U.sheet && U.sheet.tipo === "picker" ? renderSheet() : renderMain(); },
   dias: (v) => { S.pref.dias = +v; guardar(); renderMain(); },
   material: (v) => { S.pref.material = v; guardar(); renderMain(); },
-  vamos: () => { nuevaRutina(); ir("rutina"); },
-  plan: (v) => { S.pref.modo = v; guardar(); nuevaRutina(); ir("rutina"); },
+  vamos: () => { nuevaRutina(conservarPropios()); ir("rutina"); },
+  plan: (v) => { S.pref.modo = v; guardar(); nuevaRutina(conservarPropios()); ir("rutina"); },
   area: (v) => { U.area = v; U.busca = ""; U.tab = "ejercicios"; renderMain(); window.scrollTo(0, 0); renderNav(); },
   "area-chip": (v) => { U.area = v; U.busca = ""; U.sheet && U.sheet.tipo === "picker" ? renderSheet() : renderMain(); },
   dia: (v) => { U.dia = +v; renderMain(); },
-  regenerar: () => { if (!S.rutina.length || confirm("¿Crear un plan nuevo? Se perderán los cambios que hayas hecho en los días de entrenamiento.")) { nuevaRutina(); renderMain(); aviso("Plan nuevo creado"); } },
+  regenerar: () => { if (!S.rutina.length || confirm("¿Generar días nuevos? Se sustituirán los días creados automáticamente; tus días propios y de rehabilitación se conservan.")) { nuevaRutina(); renderMain(); aviso("Plan nuevo creado"); } },
   compartir: async () => { const t = aTexto(); try { if (navigator.share) await navigator.share({ title: "Mi rutina", text: t }); else { await navigator.clipboard.writeText(t); aviso("Plan copiado al portapapeles"); } } catch (e) { /* cancelado */ } },
-  "quitar-dia": () => { if (confirm("¿Quitar este día de rehabilitación?")) { S.rutina.splice(U.dia, 1); U.dia = Math.max(0, U.dia - 1); guardar(); renderMain(); } },
+  "quitar-dia": () => { const d = S.rutina[U.dia]; if (d && confirm("¿Quitar «" + d.dia + "» y sus ejercicios?")) { S.rutina.splice(U.dia, 1); U.dia = Math.max(0, U.dia - 1); guardar(); renderMain(); } },
+  "renombrar-dia": () => { const d = S.rutina[U.dia]; const n = prompt("Nombre del día:", d.dia); if (n && n.trim()) { d.dia = n.trim().slice(0, 30); d.propio = true; guardar(); renderMain(); } },
+  "nuevo-dia": () => { const n = prompt("Nombre del nuevo día:", "Día " + (S.rutina.filter((d) => !d.dia.startsWith("Rehab")).length + 1)); if (!n || !n.trim()) return; S.rutina.push({ dia: n.trim().slice(0, 30), ejercicios: [], propio: true }); U.dia = S.rutina.length - 1; guardar(); renderMain(); },
+  "plan-n": (v) => { const nombres = [...document.querySelectorAll('[data-i="nombre-dia"]')].map((x) => x.value); U.sheet = { tipo: "plan", n: +v, nombres }; renderSheet(); },
+  "crear-plan": () => {
+    const n = U.sheet.n || 3, campos = [...document.querySelectorAll('[data-i="nombre-dia"]')].map((x) => x.value.trim());
+    if (S.rutina.length && !confirm("Esto sustituirá tu plan actual (también tus días de rehabilitación). ¿Continuar?")) return;
+    S.rutina = Array.from({ length: n }, (_, i) => ({ dia: (campos[i] || "Día " + (i + 1)).slice(0, 30), ejercicios: [], propio: true }));
+    S.lugar = "Plan propio"; U.dia = 0; guardar(); ir("rutina"); aviso("Plan creado: añade tus ejercicios");
+  },
+  "pick-propio": () => {
+    const t = $("#propio").value.trim();
+    if (!t) return aviso("Escribe el nombre del ejercicio.");
+    const s = U.sheet, dia = S.rutina[s.d]; if (!dia) return;
+    if (s.modo === "sustituir") Object.assign(dia.ejercicios[s.i], { nombre: t, grupo: "Propio", img: "" }); else dia.ejercicios.push(nuevo(t, "Propio", 20, ""));
+    guardar(); aviso("«" + t + "» añadido"); cerrarSheet(); renderMain();
+  },
+  subir: () => { const s = U.sheet, a = S.rutina[s.d].ejercicios; if (s.i > 0) { [a[s.i - 1], a[s.i]] = [a[s.i], a[s.i - 1]]; s.i--; guardar(); renderSheet(); renderMain(); } },
+  bajar: () => { const s = U.sheet, a = S.rutina[s.d].ejercicios; if (s.i < a.length - 1) { [a[s.i + 1], a[s.i]] = [a[s.i], a[s.i + 1]]; s.i++; guardar(); renderSheet(); renderMain(); } },
+  mover: () => { const s = U.sheet, dest = +$("#mover-dia").value, [e] = S.rutina[s.d].ejercicios.splice(s.i, 1); S.rutina[dest].ejercicios.push(e); guardar(); aviso("Movido a " + S.rutina[dest].dia); cerrarSheet(); renderMain(); },
+  "temp-abrir": () => { U.sheet = { tipo: "temp" }; renderSheet(); },
+  "temp-ej": () => { const e = ejActual(); cerrarSheet(); iniciarTemp(segDescanso(e.descanso), e.nombre); },
+  "temp-ini": (v) => { cerrarSheet(); iniciarTemp(+v); },
+  "temp-custom": () => { const v = parseInt($("#temp-seg").value, 10); if (!(v >= 5 && v <= 900)) return aviso("Escribe entre 5 y 900 segundos."); cerrarSheet(); iniciarTemp(v); },
+  "temp-mas": () => { if (U.temp && !U.temp.hecho) { U.temp.fin += 15000; U.temp.total += 15; tick(); } },
+  "temp-menos": () => { if (U.temp && !U.temp.hecho) { U.temp.fin -= 15000; U.temp.total = Math.max(5, U.temp.total - 15); tick(); } },
+  "temp-otra": () => { if (U.temp) iniciarTemp(U.temp.total, U.temp.nombre); },
+  "temp-parar": () => pararTemp(),
+  sonido: () => { S.pref.sonido = S.pref.sonido === false; guardar(); renderMain(); aviso(S.pref.sonido ? "Sonido y vibración activados" : "Sonido y vibración desactivados"); if (S.pref.sonido) { pitar(); vibrar(); } },
   ejercicio: (v) => { U.sheet = { tipo: "ejercicio", d: U.dia, i: +v }; renderSheet(); },
   "picker-anadir": () => { U.busca = ""; U.completo = false; U.sheet = { tipo: "picker", modo: "anadir", d: U.dia }; renderSheet(); },
   "picker-sustituir": () => { const s = U.sheet; U.busca = ""; U.completo = false; U.sheet = { tipo: "picker", modo: "sustituir", d: s.d, i: s.i }; renderSheet(); },
@@ -449,7 +562,7 @@ const ACC = {
     try { S.peso.objetivo = t ? num(t, "Objetivo", 40, 300) : null; guardar(); renderMain(); aviso("Objetivo guardado"); } catch (e) { aviso(e.message); }
   },
   "borrar-peso": (v) => { S.peso.registros.splice(+v, 1); guardar(); renderMain(); },
-  hoja: (v) => { if (v === "dieta") U.dietaRes = ""; U.sheet = { tipo: v }; renderSheet(); },
+  hoja: (v) => { if (v === "dieta") U.dietaRes = ""; U.sheet = v === "plan" ? { tipo: "plan", n: 3, nombres: [] } : { tipo: v }; renderSheet(); },
   "crear-dieta": () => {
     const sexo = $("#d-sexo").value;
     try {
@@ -510,6 +623,10 @@ window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); U.in
 /* ---------------------------------------------------------------- arranque */
 render();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
-window.__migym = { get S() { return S; }, U, generar, calcularDieta, menuSemana, nuevo };
+if ("serviceWorker" in navigator) {
+  const teniaSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (teniaSW) aviso("Nueva versión instalada: cierra y vuelve a abrir Mi Gym."); });
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+window.__migym = { get S() { return S; }, U, segDescanso, generar, calcularDieta, menuSemana, nuevo };
 })();

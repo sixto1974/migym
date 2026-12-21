@@ -1,5 +1,5 @@
 // Service worker: la app funciona sin conexión y recuerda las fotos que ya has visto.
-const VERSION = "migym-v1";
+const VERSION = "migym-v2";
 const FOTOS = "migym-fotos";
 const BASE = ["./", "index.html", "styles.css", "data.js", "app.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon.png"];
