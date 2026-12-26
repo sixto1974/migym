@@ -311,7 +311,7 @@ function hojaEjercicio() {
     '<button class="btn osc ancho" data-a="temp-ej" style="margin-bottom:8px">⏱ Empezar descanso (' + segDescanso(e.descanso) + ' s)</button>' +
     '<button class="btn ancho" data-a="registro-sheet" style="margin-bottom:8px">📝 Registrar peso levantado</button>' +
     '<div class="rejilla2"><button class="btn suave" data-a="video">▶ Ver vídeo</button><button class="btn suave" data-a="mi-video">Guardar mi vídeo</button><button class="btn suave" data-a="azar">🎲 Cambiar al azar</button><button class="btn suave" data-a="picker-sustituir">⇄ Sustituir</button><button class="btn suave" data-a="subir">↑ Subir</button><button class="btn suave" data-a="bajar">↓ Bajar</button></div>' +
-    (otros.length ? '<label class="c" style="margin-top:14px">Mover a otro día</label><div class="fila" style="flex-wrap:nowrap"><select id="mover-dia">' + otros.map(([d, i]) => '<option value="' + i + '">' + esc(d.dia) + "</option>").join("") + '</select><button class="btn suave peq" data-a="mover">Mover</button></div>' : "") +
+    (otros.length ? '<label class="c" style="margin-top:14px">Pasar a otro día</label><select id="mover-dia" style="margin-bottom:8px">' + otros.map(([d, i]) => '<option value="' + i + '">' + esc(d.dia) + "</option>").join("") + '</select><div class="rejilla2"><button class="btn" data-a="copiar">⧉ Copiar<br><small style="font-weight:500">se queda aquí también</small></button><button class="btn suave" data-a="mover">➜ Mover<br><small style="font-weight:500;color:var(--gris)">sale de este día</small></button></div>' : "") +
     '<button class="btn peligro ancho" data-a="quitar" style="margin-top:12px">✖ Quitar del día</button>';
 }
 function hojaDetalle() {
@@ -498,6 +498,12 @@ const ACC = {
   },
   subir: () => { const s = U.sheet, a = S.rutina[s.d].ejercicios; if (s.i > 0) { [a[s.i - 1], a[s.i]] = [a[s.i], a[s.i - 1]]; s.i--; guardar(); renderSheet(); renderMain(); } },
   bajar: () => { const s = U.sheet, a = S.rutina[s.d].ejercicios; if (s.i < a.length - 1) { [a[s.i + 1], a[s.i]] = [a[s.i], a[s.i + 1]]; s.i++; guardar(); renderSheet(); renderMain(); } },
+  copiar: () => {
+    const s = U.sheet, dest = +$("#mover-dia").value, e = S.rutina[s.d].ejercicios[s.i], destino = S.rutina[dest];
+    const repetido = destino.ejercicios.some((x) => x.nombre === e.nombre);
+    destino.ejercicios.push(JSON.parse(JSON.stringify(e))); guardar(); renderMain();
+    aviso("Copiado a «" + destino.dia + "»" + (repetido ? " (ya había uno igual)" : "") + ". También sigue aquí.");
+  },
   mover: () => { const s = U.sheet, dest = +$("#mover-dia").value, [e] = S.rutina[s.d].ejercicios.splice(s.i, 1); S.rutina[dest].ejercicios.push(e); guardar(); aviso("Movido a " + S.rutina[dest].dia); cerrarSheet(); renderMain(); },
   "temp-abrir": () => { U.sheet = { tipo: "temp" }; renderSheet(); },
   "temp-ej": () => { const e = ejActual(); cerrarSheet(); iniciarTemp(segDescanso(e.descanso), e.nombre); },
