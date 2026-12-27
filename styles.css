@@ -145,3 +145,8 @@ details p{margin:6px 0;font-size:13.5px}
 .con-temp .fab{display:none}
 .ph{width:66px;height:66px;border-radius:12px;background:var(--coral-claro);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
 .btn.suave.peq,.btn.peligro.peq{padding:7px 12px}
+
+/* registro serie a serie */
+.hist-fecha{font-weight:800;font-size:13px;color:var(--coral-osc);margin:14px 0 2px;text-transform:uppercase;letter-spacing:.3px}
+#temp{z-index:45}
+.con-temp .hoja{padding-bottom:calc(140px + env(safe-area-inset-bottom))}

@@ -22,6 +22,11 @@ App web instalable (PWA): funciona en Android y iPhone, sin tiendas de aplicacio
 En **Más → Guardar copia de seguridad** descargas un archivo con todos tus datos. Con
 **Más → Recuperar copia de seguridad** los importas en otro móvil o en el ordenador.
 
+## Novedades de la versión 4
+
+- **Registro serie a serie**: en «Registrar peso levantado» anotas cada serie por separado (su peso y sus
+  repeticiones). Opción para empezar el descanso automáticamente al guardar cada serie.
+
 ## Novedades de la versión 3
 
 - **Copiar ejercicios entre días**: dentro de un ejercicio, elige el día y pulsa «Copiar» (se queda también

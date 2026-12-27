@@ -127,9 +127,20 @@ function itemsArea() {
 const unoRM = (kg, reps) => (reps > 1 ? kg * (1 + reps / 30) : kg);
 const regsDe = (nombre) => (S.progreso[nombre] || []).slice().sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
 function ultimoTexto(nombre) {
-  const r = regsDe(nombre).pop();
-  if (!r) return "—";
-  return r.kg > 0 ? g(r.kg) + " kg × " + r.reps : r.reps + " reps";
+  const rs = regsDe(nombre);
+  if (!rs.length) return "—";
+  const f = rs[rs.length - 1].fecha, dia = rs.filter((r) => r.fecha === f);
+  const n = dia.reduce((a, r) => a + r.series, 0), maxKg = Math.max(...dia.map((r) => r.kg));
+  if (n === 1) { const r = dia[0]; return r.kg > 0 ? g(r.kg) + " kg × " + r.reps : r.reps + " reps"; }
+  return maxKg > 0 ? n + " series · hasta " + g(maxKg) + " kg" : n + " series · " + dia.reduce((a, r) => a + r.reps * r.series, 0) + " reps";
+}
+function descansoDe(nombre) {
+  for (const d of S.rutina) { const e = d.ejercicios.find((x) => x.nombre === nombre); if (e) return e.descanso; }
+  return "60 s";
+}
+function objetivoDe(nombre) {
+  for (const d of S.rutina) { const e = d.ejercicios.find((x) => x.nombre === nombre); if (e) return e.series + " × " + e.reps; }
+  return "";
 }
 function svgGrafica(pts) {
   if (!pts.length) return '<div class="graf-vacia">Aún no hay datos</div>';
@@ -339,13 +350,16 @@ function hojaTemp() {
 }
 function nombreSheet() { const s = U.sheet; return s.tipo === "ejercicio" ? (ejActual() || {}).nombre : s.nombre; }
 function hojaRegistro() {
-  const s = U.sheet, nombre = s.nombre, rs = regsDe(nombre), ult = rs[rs.length - 1];
+  const s = U.sheet, nombre = s.nombre, rs = regsDe(nombre), fecha = s.fecha || hoyISO();
+  const hoyRs = rs.filter((r) => r.fecha === fecha), hechas = hoyRs.reduce((a, r) => a + r.series, 0);
+  const ref = hoyRs.length ? hoyRs[hoyRs.length - 1] : rs[rs.length - 1], pre = s.pre || {};
+  const kgIni = pre.kg !== undefined ? pre.kg : (ref ? g(ref.kg) : ""), repsIni = pre.reps !== undefined ? pre.reps : (ref ? ref.reps : "");
   let resumen = "Todavía no hay registros de este ejercicio.", grafica = svgGrafica([]);
   if (rs.length) {
     const mejor = rs.slice().sort((a, b) => b.kg - a.kg || b.reps - a.reps)[0];
     if (mejor.kg > 0) {
       const rm = rs.slice().sort((a, b) => unoRM(b.kg, b.reps) - unoRM(a.kg, a.reps))[0];
-      resumen = "Mejor peso: " + g(mejor.kg) + " kg × " + mejor.reps + " (" + fechaES(mejor.fecha) + ") · Fuerza máxima estimada (1RM): " + unoRM(rm.kg, rm.reps).toFixed(1) + " kg";
+      resumen = "Mejor serie: " + g(mejor.kg) + " kg × " + mejor.reps + " (" + fechaES(mejor.fecha) + ") · Fuerza máxima estimada (1RM): " + unoRM(rm.kg, rm.reps).toFixed(1) + " kg";
       const por = {}; rs.forEach((r) => { por[r.fecha] = Math.max(por[r.fecha] || 0, r.kg); });
       grafica = svgGrafica(Object.keys(por).sort().map((f) => ({ f, y: por[f] })));
     } else {
@@ -354,10 +368,23 @@ function hojaRegistro() {
       grafica = svgGrafica(Object.keys(por).sort().map((f) => ({ f, y: por[f] })));
     }
   }
-  return cab("Pesos · " + nombre, !!s.volver) + '<p class="nota">Anota el peso con el que hiciste las series. Si el ejercicio es con tu peso corporal, pon 0 kg. Sube el peso poco a poco (2-5 %) cuando completes todas las repeticiones con buena técnica.</p>' +
-    '<div class="campos"><div><label class="c">Fecha</label><input type="date" id="f-fecha" value="' + hoyISO() + '"></div><div><label class="c">Peso (kg)</label><input type="text" inputmode="decimal" id="f-kg" value="' + (ult ? g(ult.kg) : "") + '"></div><div><label class="c">Repeticiones</label><input type="number" inputmode="numeric" id="f-reps" value="' + (ult ? ult.reps : "") + '"></div><div><label class="c">Series</label><input type="number" inputmode="numeric" id="f-series" value="' + (ult ? ult.series : 3) + '"></div></div>' +
-    '<button class="btn ancho" data-a="guardar-registro">Guardar registro</button><p class="nota" style="margin:12px 0 8px">' + esc(dec(resumen)) + "</p>" + grafica +
-    (rs.length ? '<div class="hist">' + rs.slice().reverse().map((r) => '<div class="hist-f"><span>' + fechaES(r.fecha) + "<br><small>" + g(r.kg) + " kg × " + r.reps + " reps × " + r.series + " series · 1RM " + dec(unoRM(r.kg, r.reps).toFixed(1)) + '</small></span><button class="x" data-a="borrar-registro" data-v="' + S.progreso[nombre].indexOf(r) + '" aria-label="Borrar">✕</button></div>').join("") + "</div>" : "");
+  const obj = objetivoDe(nombre);
+  const hist = [...new Set(rs.map((r) => r.fecha))].sort().reverse().map((f) => {
+    const dia = rs.filter((r) => r.fecha === f); let n = 0;
+    const vol = dia.reduce((a, r) => a + r.kg * r.reps * r.series, 0);
+    return '<div class="hist-fecha">' + fechaES(f) + (vol > 0 ? " · volumen " + dec(g(vol)) + " kg" : "") + "</div>" + dia.map((r) => {
+      const etq = r.series === 1 ? "Serie " + (n + 1) : "Series " + (n + 1) + "-" + (n + r.series); n += r.series;
+      const peso = r.kg > 0 ? g(r.kg) + " kg" : "peso corporal";
+      return '<div class="hist-f"><span><b>' + etq + "</b> · " + peso + " × " + r.reps + (r.series > 1 ? " (cada serie)" : "") + (r.kg > 0 ? "<br><small>1RM " + dec(unoRM(r.kg, r.reps).toFixed(1)) + " kg</small>" : "") + '</span><button class="x" data-a="borrar-registro" data-v="' + S.progreso[nombre].indexOf(r) + '" aria-label="Borrar">✕</button></div>';
+    }).join("");
+  }).join("");
+  return cab("Pesos · " + nombre, !!s.volver) +
+    '<p class="nota">Anota cada serie por separado, con su peso y sus repeticiones. Si el ejercicio es con tu peso corporal, pon 0 kg.' + (obj ? " Objetivo de este ejercicio: <b>" + esc(obj) + "</b>." : "") + "</p>" +
+    '<div class="campos"><div style="grid-column:1/-1"><label class="c">Fecha</label><input type="date" id="f-fecha" data-i="fecha" value="' + fecha + '"></div><div><label class="c">Peso (kg)</label><input type="text" inputmode="decimal" id="f-kg" value="' + esc(kgIni) + '"></div><div><label class="c">Repeticiones</label><input type="number" inputmode="numeric" id="f-reps" value="' + esc(repsIni) + '"></div></div>' +
+    '<button class="btn ancho" data-a="guardar-registro">✓ Guardar serie ' + (hechas + 1) + "</button>" +
+    '<label class="nota" style="display:block;margin:10px 0"><input type="checkbox" data-i="descauto" ' + (S.pref.descAuto ? "checked" : "") + "> Empezar el descanso al guardar cada serie</label>" +
+    (hechas ? '<p class="nota" style="margin:0 0 8px"><b>Hoy llevas ' + hechas + " serie" + (hechas > 1 ? "s" : "") + "</b> de este ejercicio.</p>" : "") +
+    '<p class="nota" style="margin:12px 0 8px">' + esc(dec(resumen)) + "</p>" + grafica + (rs.length ? '<div class="hist">' + hist + "</div>" : "");
 }
 function hojaDieta() {
   const d = S.dieta, base = d.peso || (ultimoPeso() ? g(ultimoPeso()) : "");
@@ -549,10 +576,14 @@ const ACC = {
   volver: () => { U.sheet = U.sheet.volver; renderSheet(); },
   "guardar-registro": () => {
     try {
-      const f = $("#f-fecha").value || hoyISO(), kg = num($("#f-kg").value, "Peso", 0, 500), reps = Math.round(num($("#f-reps").value, "Repeticiones", 1, 200)), series = Math.round(num($("#f-series").value, "Series", 1, 30));
+      const sh = U.sheet, f = $("#f-fecha").value || hoyISO(), kgT = $("#f-kg").value, repsT = $("#f-reps").value;
+      const kg = num(kgT, "Peso", 0, 500), reps = Math.round(num(repsT, "Repeticiones", 1, 200));
       if (f > sumarDias(hoyISO(), 1)) throw new Error("La fecha no puede ser futura.");
-      const n = U.sheet.nombre; (S.progreso[n] = S.progreso[n] || []).push({ fecha: f, kg, reps, series });
-      guardar(); aviso("Registro guardado"); renderSheet(); renderMain();
+      const n = sh.nombre; (S.progreso[n] = S.progreso[n] || []).push({ fecha: f, kg, reps, series: 1 });
+      const hechas = S.progreso[n].filter((r) => r.fecha === f).reduce((a, r) => a + r.series, 0);
+      sh.fecha = f; sh.pre = { kg: kgT, reps: repsT };
+      guardar(); aviso("Serie " + hechas + " guardada"); renderSheet(); renderMain();
+      if (S.pref.descAuto) iniciarTemp(segDescanso(descansoDe(n)), n);
     } catch (e) { aviso(e.message); }
   },
   "borrar-registro": (v) => { const n = U.sheet.nombre; S.progreso[n].splice(+v, 1); if (!S.progreso[n].length) delete S.progreso[n]; guardar(); renderSheet(); renderMain(); },
@@ -608,6 +639,8 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", (e) => {
   const t = e.target, i = t.dataset.i;
   if (i === "campo") { const ej = ejActual(); if (ej) { ej[t.dataset.c] = t.value.trim() || ej[t.dataset.c]; guardar(); renderMain(); } }
+  else if (i === "fecha") { const sh = U.sheet; sh.pre = { kg: $("#f-kg").value, reps: $("#f-reps").value }; sh.fecha = t.value || hoyISO(); renderSheet(); }
+  else if (i === "descauto") { S.pref.descAuto = t.checked; guardar(); }
   else if (i === "zona") { U.zona = t.value; refrescarLista(); }
   else if (i === "completo") { U.completo = t.checked; refrescarLista(); }
   else if (t.id === "importar" && t.files[0]) {
