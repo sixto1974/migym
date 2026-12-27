@@ -150,3 +150,26 @@ details p{margin:6px 0;font-size:13.5px}
 .hist-fecha{font-weight:800;font-size:13px;color:var(--coral-osc);margin:14px 0 2px;text-transform:uppercase;letter-spacing:.3px}
 #temp{z-index:45}
 .con-temp .hoja{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+
+/* v5: hoy toca, resumen, entrenamiento guiado */
+button{touch-action:manipulation}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.tarjeta.hoy{border-left:6px solid var(--coral)}
+.tarjeta.hoy small{color:var(--coral-osc);font-weight:800;letter-spacing:.6px;font-size:11px}
+.tarjeta.hoy h3{margin:2px 0 6px;font-size:20px}
+.aviso-copia{background:#fff6e5;border:1px solid #f1d9a3}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats div{background:var(--fondo);border-radius:14px;padding:10px 4px}
+.stats b{display:block;font-size:22px;line-height:1.2}
+.stats span{font-size:11.5px;color:var(--gris)}
+.stats.grande-s b{font-size:32px;color:var(--coral)}
+.prog{height:6px;background:#E9E1DC;border-radius:3px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--coral);transition:width .3s}
+.ej-tit{font-size:22px;margin:0 0 10px;line-height:1.2}
+.objetivo{font-weight:700;margin:0 0 6px}
+.serie-box{background:#fff;border-radius:18px;padding:14px;margin:10px 0}
+.ej .nota-ej{color:var(--coral-osc)}
+.con-sheet #temp{bottom:calc(env(safe-area-inset-bottom) + 10px)}
+.con-temp .hoja{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.con-sheet #aviso{bottom:auto;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%) translateY(-20px)}
+.con-sheet #aviso.ver{transform:translateX(-50%) translateY(0)}

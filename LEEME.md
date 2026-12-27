@@ -22,6 +22,15 @@ App web instalable (PWA): funciona en Android y iPhone, sin tiendas de aplicacio
 En **Más → Guardar copia de seguridad** descargas un archivo con todos tus datos. Con
 **Más → Recuperar copia de seguridad** los importas en otro móvil o en el ordenador.
 
+## Novedades de la versión 5
+
+- **Entrenamiento guiado**: pulsa «▶ Empezar entrenamiento» en un día. Te lleva ejercicio a ejercicio, serie a serie,
+  con las fotos, tu peso de la última vez y el descanso automático. Al terminar te da un resumen.
+- **Hoy toca**: en «Planes» aparece el entrenamiento del día (puedes asignar un día de la semana a cada día del plan).
+- **Resumen semanal** y lista de tus últimos entrenamientos en «Registro».
+- **Duplicar un día**, **notas** en cada ejercicio, **exportar a Excel (CSV)** y recordatorio de **copia de seguridad**.
+- El botón **Atrás** del móvil cierra las ventanas en vez de salir de la app.
+
 ## Novedades de la versión 4
 
 - **Registro serie a serie**: en «Registrar peso levantado» anotas cada serie por separado (su peso y sus
