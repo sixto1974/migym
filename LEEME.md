@@ -22,6 +22,15 @@ App web instalable (PWA): funciona en Android y iPhone, sin tiendas de aplicacio
 En **Más → Guardar copia de seguridad** descargas un archivo con todos tus datos. Con
 **Más → Recuperar copia de seguridad** los importas en otro móvil o en el ordenador.
 
+## Novedades de la versión 6
+
+- **Modo oscuro**: automático (según tu móvil) o elegido en «Más → Apariencia».
+- **Sugerencia para subir peso**: si completas todas las series con el máximo de repeticiones, la app te propone el siguiente peso.
+- **Récords personales** 🏆: aviso al batir tu mejor marca, marca en el historial y recuento en el resumen del entrenamiento.
+- **Calendario** de entrenamientos con racha de semanas seguidas; toca un día para ver qué hiciste.
+- **Medidas del cuerpo** (cintura, cadera, pecho, brazo, muslo) con gráfica.
+- **Deshacer** al quitar un ejercicio, un día, una serie, un peso o una medida.
+
 ## Novedades de la versión 5
 
 - **Entrenamiento guiado**: pulsa «▶ Empezar entrenamiento» en un día. Te lleva ejercicio a ejercicio, serie a serie,
